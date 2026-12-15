@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Letter Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Special+Elite&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/theme.css">
+<style>
+  :root { --gold: #e8c27a; --cream: #f1dfb8; --wax: #7a2230; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--cream); font: 17px/1.5 "IM Fell English", Georgia, serif; background: #1a0e06 radial-gradient(ellipse at 20% 0%, #3b2212 0%, #1a0e06 60%) fixed; }
+  header { padding: 28px 5vw 6px; }
+  h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); font-weight: 400; font-style: italic; color: var(--gold); }
+  header p { margin: 4px 0 0; opacity: .8; }
+  main { display: grid; grid-template-columns: minmax(300px, 460px) 1fr; gap: 28px; padding: 18px 5vw 60px; align-items: start; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } .preview { order: -1; position: static !important; } }
+  .panel { display: grid; gap: 14px; }
+  h2 { margin: 12px 0 0; font-size: 21px; font-weight: 400; color: var(--gold); border-bottom: 1px solid rgba(232,194,122,.25); padding-bottom: 4px; }
+  label { display: grid; gap: 4px; font-size: 16px; }
+  label.chk { display: flex; align-items: center; gap: 8px; }
+  textarea, select, input[type=text] { width: 100%; padding: 10px 12px; border-radius: 3px; border: 1px solid rgba(232,194,122,.35); background: rgba(255,244,214,.07); color: var(--cream); font: inherit; }
+  textarea { font-family: "Special Elite", "Courier New", monospace; font-size: 15px; line-height: 1.6; min-height: 280px; resize: vertical; }
+  select option { color: #222; }
+  input[type=range] { width: 100%; accent-color: var(--gold); }
+  input[type=file] { color: var(--cream); font: 14px sans-serif; }
+  .hint { font-size: 14px; opacity: .7; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  button.main { padding: 12px 20px; border: 0; border-radius: 3px; cursor: pointer; font: 18px "IM Fell English", Georgia, serif; color: #f6dcd5; background: linear-gradient(#97323f, var(--wax)); box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  button.ghost { padding: 8px 14px; border-radius: 3px; cursor: pointer; font: inherit; color: var(--cream); background: transparent; border: 1px solid rgba(232,194,122,.45); }
+  button:focus-visible, a:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .result { padding: 14px; border: 1px solid rgba(232,194,122,.35); border-radius: 3px; background: rgba(0,0,0,.25); display: grid; gap: 8px; }
+  .result a { color: var(--gold); }
+  .msg { min-height: 1.4em; font-size: 15px; }
+  .msg.err { color: #ff9e8f; }
+  .preview { position: sticky; top: 16px; }
+  .preview .scene { height: min(74vh, 640px); border-radius: 4px; border: 1px solid rgba(232,194,122,.25); }
+  .preview .stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 6%; }
+  .preview .paper { width: min(420px, 100%); height: 100%; }
+  .preview .letter { font-size: 12.5px; padding: 26px 28px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>The Letter Desk</h1>
+  <p>Write your letter, dress the page, then share the link.</p>
+</header>
+<main>
+  <section class="panel">
+    <label>Your letter
+      <textarea id="text" spellcheck="true"></textarea>
+    </label>
+    <div class="row">
+      <label>Typing speed: <output id="speedO"></output>
+        <input type="range" id="speed" min="1" max="10">
+      </label>
+      <label class="chk"><input type="checkbox" id="sound"> Typewriter sound</label>
+    </div>
+
+    <h2>Background</h2>
+    <label>Style
+      <select id="bg_mode">
+        <option value="default">Candlelit letters (default photo)</option>
+        <option value="upload">My own photo</option>
+        <option value="preset">A colour wash</option>
+      </select>
+    </label>
+    <label id="presetRow">Colour wash
+      <select id="preset">
+        <option value="candle">Candlelight</option>
+        <option value="rose">Dusty rose</option>
+        <option value="midnight">Midnight blue</option>
+        <option value="sepia">Aged sepia</option>
+      </select>
+    </label>
+    <label id="uploadRow">Photo
+      <input type="file" id="bgfile" accept="image/*">
+      <span class="hint" id="bgName"></span>
+    </label>
+    <div class="row">
+      <label>Darkness <input type="range" id="darkness" min="0" max="80"></label>
+      <label>Blur <input type="range" id="blur" min="0" max="12"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="grain"> Film grain</label>
+
+    <h2>Paper</h2>
+    <label>Paper style
+      <select id="paper">
+        <option value="parchment">Aged parchment</option>
+        <option value="rose">Rose ivory</option>
+        <option value="cream">Soft cream</option>
+      </select>
+    </label>
+
+    <h2>Music</h2>
+    <label>Song (mp3, wav, ogg, m4a)
+      <input type="file" id="musicfile" accept="audio/*">
+    </label>
+    <label>Song name shown in the player
+      <input type="text" id="music_title" maxlength="60" placeholder="e.g. Clair de Lune">
+    </label>
+    <div class="hint" id="musicName"></div>
+    <div><button class="ghost" id="musicClear" type="button">Remove song</button></div>
+
+    <div><button class="main" id="save" type="button">Save letter</button></div>
+    <div class="msg" id="msg" role="status"></div>
+
+    <div class="result" id="result" hidden>
+      <div>Send this link to your readers:</div>
+      <input type="text" id="shareUrl" readonly>
+      <div>
+        <button class="ghost" id="copy" type="button">Copy link</button>
+        <a id="viewLink" href="#" target="_blank" rel="noopener">Open the letter</a>
+      </div>
+      <div class="hint">The address of this page is your private edit link. Bookmark it to change the letter later.</div>
+    </div>
+  </section>
+
+  <section class="preview" aria-label="Live preview">
+    <div class="scene" id="scene">
+      <div class="bg"></div><div class="shade"></div><div class="grain"></div>
+      <div class="stage"><div class="paper"><div class="letter" id="pv"></div></div></div>
+    </div>
+    <p class="hint">Live preview. Use "Open the letter" after saving to see the typing and hear the music.</p>
+  </section>
+</main>
+
+<script id="boot" type="application/json">{{ {"cfg": cfg, "lid": lid, "key": key}|tojson }}</script>
+<script src="/static/theme.js"></script>
+<script>
+const boot = JSON.parse(document.getElementById("boot").textContent);
+let cfg = boot.cfg, lid = boot.lid, key = boot.key;
+const $ = (id) => document.getElementById(id);
+const say = (t, err) => { $("msg").textContent = t; $("msg").className = "msg" + (err ? " err" : ""); };
+
+function fill() {
+  $("text").value = cfg.text; $("speed").value = cfg.speed; $("sound").checked = cfg.sound;
+  $("bg_mode").value = cfg.bg_mode; $("preset").value = cfg.preset;
+  $("darkness").value = cfg.darkness; $("blur").value = cfg.blur; $("grain").checked = cfg.grain;
+  $("paper").value = cfg.paper; $("music_title").value = cfg.music_title;
+  $("bgName").textContent = cfg.bg_file ? "Photo uploaded." : "";
+  $("musicName").textContent = cfg.music_file ? "Song uploaded." : "No song yet.";
+}
+function collect() {
+  cfg = { ...cfg,
+    text: $("text").value, speed: +$("speed").value, sound: $("sound").checked,
+    bg_mode: $("bg_mode").value, preset: $("preset").value,
+    darkness: +$("darkness").value, blur: +$("blur").value, grain: $("grain").checked,
+    paper: $("paper").value, music_title: $("music_title").value };
+  return cfg;
+}
+function refresh() {
+  collect();
+  applyTheme($("scene"), cfg);
+  $("speedO").textContent = cfg.speed;
+  $("presetRow").hidden = cfg.bg_mode !== "preset";
+  $("uploadRow").hidden = cfg.bg_mode !== "upload";
+  $("pv").textContent = cfg.text.slice(0, 600);
+}
+document.querySelectorAll("textarea, select, input").forEach((el) => el.addEventListener("input", refresh));
+
+async function upload(file, kind) {
+  const fd = new FormData(); fd.append("file", file); fd.append("kind", kind);
+  say("Uploading…");
+  try {
+    const r = await fetch("/api/upload", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Upload failed.");
+    say("Uploaded. Press Save letter to keep it.");
+    return j.name;
+  } catch (e) { say(e.message, true); return ""; }
+}
+$("bgfile").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const name = await upload(f, "image");
+  if (name) { cfg.bg_file = name; $("bgName").textContent = "Photo uploaded."; refresh(); }
+};
+$("musicfile").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const name = await upload(f, "audio");
+  if (name) {
+    cfg.music_file = name; $("musicName").textContent = "Song uploaded.";
+    if (!$("music_title").value) $("music_title").value = f.name.replace(/\.[^.]+$/, "");
+    refresh();
+  }
+};
+$("musicClear").onclick = () => { cfg.music_file = ""; $("music_title").value = ""; $("musicfile").value = ""; $("musicName").textContent = "No song yet."; refresh(); };
+
+function showLink() {
+  const url = location.origin + "/l/" + lid;
+  $("shareUrl").value = url; $("viewLink").href = url; $("result").hidden = false;
+}
+$("save").onclick = async () => {
+  collect();
+  say("Saving…");
+  try {
+    const r = await fetch(lid ? "/api/letters/" + lid : "/api/letters", {
+      method: lid ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json", "X-Edit-Key": key },
+      body: JSON.stringify(cfg),
+    });
+    if (!r.ok) throw new Error("Could not save. Reload the page and try again.");
+    const j = await r.json();
+    if (!lid) { lid = j.id; key = j.key; history.replaceState(null, "", `/edit/${lid}?k=${key}`); }
+    showLink(); say("Saved.");
+  } catch (e) { say(e.message, true); }
+};
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("shareUrl").value); say("Link copied."); }
+  catch { $("shareUrl").select(); say("Press Ctrl+C to copy the link."); }
+};
+
+fill(); refresh(); if (lid) showLink();
+</script>
+</body>
+</html>

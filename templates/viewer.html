@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A letter for you</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Special+Elite&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/theme.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #140a04; }
+  .scene { position: fixed; inset: 0; }
+  .stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 4vh 4vw 104px; box-sizing: border-box; }
+  .paper { width: min(680px, 100%); height: min(100%, 720px); }
+  @media (max-width: 600px) { .letter { padding: 30px 26px; } }
+
+  .gate { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; color: #f1dfb8; font-family: "IM Fell English", Georgia, serif; background: rgba(10, 5, 2, .55); transition: opacity .9s ease, visibility .9s; }
+  .gate.gone { opacity: 0; visibility: hidden; }
+  .gate p { margin: 0; font-size: clamp(22px, 4vw, 32px); font-style: italic; }
+  .gate small { font-size: 15px; opacity: .75; }
+  .seal { width: 112px; height: 112px; border-radius: 50%; border: 0; cursor: pointer; color: #f3c9c0; font: 22px "IM Fell English", Georgia, serif;
+    background: radial-gradient(circle at 35% 30%, #b0404c 0%, #7a2230 45%, #4a1019 100%);
+    box-shadow: inset 0 0 0 6px rgba(0,0,0,.14), inset 0 0 0 7px rgba(255,255,255,.1), 0 10px 30px rgba(0,0,0,.6); transition: transform .25s ease; }
+  .seal:hover, .seal:focus-visible { transform: scale(1.06) rotate(-3deg); outline: 2px solid #e8c27a; outline-offset: 4px; }
+
+  .dock { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 10px; opacity: 0; visibility: hidden; transition: opacity .8s ease .4s; }
+  .dock.on { opacity: 1; visibility: visible; }
+  .pill { display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 8px; border-radius: 999px; color: #f1dfb8; background: rgba(20, 10, 4, .72); backdrop-filter: blur(8px); border: 1px solid rgba(232, 194, 122, .28); font-family: "IM Fell English", Georgia, serif; font-size: 15px; }
+  .pill[hidden] { display: none; }
+  .pill .ttl { max-width: 26vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .round { width: 34px; height: 34px; flex: none; border-radius: 50%; border: 1px solid rgba(232,194,122,.45); background: rgba(232,194,122,.14); color: #f1dfb8; cursor: pointer; font-size: 14px; display: grid; place-items: center; }
+  .round:hover, .round:focus-visible { background: rgba(232,194,122,.3); outline: none; }
+  canvas { width: 96px; height: 26px; }
+</style>
+</head>
+<body>
+<div class="scene" id="scene">
+  <div class="bg"></div><div class="shade"></div><div class="grain"></div>
+  <div class="stage"><div class="paper"><div class="letter" id="letter"><span class="cursor" id="cursor"></span></div></div></div>
+
+  <div class="gate" id="gate">
+    <p>Someone wrote you a letter</p>
+    <button class="seal" id="open" aria-label="Break the seal and open the letter">Open</button>
+    <small>Turn your sound on</small>
+  </div>
+
+  <div class="dock" id="dock">
+    <div class="pill" id="pill" hidden>
+      <button class="round" id="play" aria-label="Pause music">❚❚</button>
+      <span class="ttl" id="ttl"></span>
+      <canvas id="viz" width="192" height="52"></canvas>
+    </div>
+    <button class="round" id="skip" aria-label="Skip to the end" title="Skip to the end">⏭</button>
+  </div>
+</div>
+<script id="cfg" type="application/json">{{ cfg|tojson }}</script>
+<script src="/static/theme.js"></script>
+<script>
+const cfg = JSON.parse(document.getElementById("cfg").textContent);
+const $ = (id) => document.getElementById(id);
+const scene = $("scene"), letter = $("letter"), cursor = $("cursor");
+applyTheme(scene, cfg);
+
+const text = cfg.text || "";
+const node = document.createTextNode("");
+letter.insertBefore(node, cursor);
+
+let ctx = null, audio = null, analyser = null;
+let i = 0, timer = null, state = "idle"; // idle | typing | done
+
+/* ---- typewriter sound: a tiny filtered noise burst per key ---- */
+function click() {
+  if (!cfg.sound || !ctx) return;
+  const len = Math.floor(ctx.sampleRate * 0.035);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / len, 3);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 1500 + Math.random() * 1600; f.Q.value = 0.9;
+  const g = ctx.createGain(); g.gain.value = 0.55;
+  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start();
+}
+
+/* ---- typing with human-feeling pauses ---- */
+function delayFor(ch) {
+  let d = (150 - cfg.speed * 12) * (0.65 + Math.random() * 0.7);
+  if (",;:".includes(ch)) d += 170;
+  else if (".!?".includes(ch)) d += 430;
+  else if (ch === "\n") d += 380;
+  else if (Math.random() < 0.03) d += 260;
+  return d;
+}
+function step() {
+  if (i >= text.length) return finish();
+  const ch = text[i++];
+  node.nodeValue += ch;
+  if (ch.trim()) click();
+  letter.scrollTop = letter.scrollHeight;
+  timer = setTimeout(step, delayFor(ch));
+}
+function start() { state = "typing"; setSkip("⏭", "Skip to the end"); timer = setTimeout(step, 500); }
+function finish() { clearTimeout(timer); node.nodeValue = text; i = text.length; state = "done"; setSkip("↻", "Read it again"); letter.scrollTop = letter.scrollHeight; }
+function setSkip(label, tip) { const b = $("skip"); b.textContent = label; b.title = tip; b.setAttribute("aria-label", tip); }
+$("skip").onclick = () => {
+  if (state === "typing") finish();
+  else if (state === "done") { node.nodeValue = ""; i = 0; letter.scrollTop = 0; start(); }
+};
+
+/* ---- music + visualizer ---- */
+function setupMusic() {
+  if (!cfg.music_file) return;
+  audio = new Audio("/uploads/" + cfg.music_file);
+  audio.loop = true; audio.volume = 0.7;
+  const src = ctx.createMediaElementSource(audio);
+  analyser = ctx.createAnalyser(); analyser.fftSize = 64; analyser.smoothingTimeConstant = 0.8;
+  src.connect(analyser); analyser.connect(ctx.destination);
+  $("ttl").textContent = cfg.music_title || "Now playing";
+  $("pill").hidden = false;
+  audio.play().catch(() => syncPlay());
+  audio.onplay = audio.onpause = syncPlay;
+  draw();
+}
+function syncPlay() { const p = $("play"); p.textContent = audio.paused ? "▶" : "❚❚"; p.setAttribute("aria-label", audio.paused ? "Play music" : "Pause music"); }
+$("play").onclick = () => (audio.paused ? audio.play() : audio.pause());
+
+function draw() {
+  const c = $("viz"), g = c.getContext("2d"), data = new Uint8Array(analyser.frequencyBinCount), bars = 20;
+  (function frame() {
+    analyser.getByteFrequencyData(data);
+    g.clearRect(0, 0, c.width, c.height);
+    g.fillStyle = "#e8c27a";
+    for (let b = 0; b < bars; b++) {
+      const h = Math.max(3, (data[b + 1] / 255) * c.height);
+      g.fillRect(b * 9.6, c.height - h, 6, h);
+    }
+    requestAnimationFrame(frame);
+  })();
+}
+
+/* ---- opening the letter (a tap is required before browsers allow sound) ---- */
+$("open").onclick = () => {
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume();
+  setupMusic();
+  $("gate").classList.add("gone");
+  $("dock").classList.add("on");
+  start();
+};
+</script>
+</body>
+</html>
